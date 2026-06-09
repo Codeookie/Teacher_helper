@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>教师作业批改助手</title>
+<style>
+/* ===== 基础 ===== */
+:root{
+  --c1:#2563EB;--c2:#1D4ED8;--c3:#EFF6FF;--cg:#059669;--cr:#DC2626;--ca:#D97706;
+  --bg:#F8FAFC;--w:#FFF;--t1:#0F172A;--t2:#475569;--t3:#94A3B8;--b:#E2E8F0;
+  --r:10px;--rs:6px;--sh:0 1px 2px rgba(0,0,0,.04),0 1px 3px rgba(0,0,0,.06);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang SC","Microsoft YaHei","Helvetica Neue",sans-serif;background:var(--bg);color:var(--t1);line-height:1.65}
+a{color:var(--c1)}
+button{cursor:pointer;font-family:inherit}
+
+/* ===== 布局 ===== */
+.app{max-width:1040px;margin:0 auto;padding:24px 20px 60px}
+
+/* ===== 头部 ===== */
+.header{display:flex;align-items:center;justify-content:space-between;padding:0 0 20px;flex-wrap:wrap;gap:12px}
+.header h1{font-size:22px;font-weight:700;color:var(--t1);display:flex;align-items:center;gap:8px}
+.header h1 span{font-size:26px}
+.header .toolbar{display:flex;gap:6px;flex-wrap:wrap}
+
+/* ===== 按钮 ===== */
+.btn{padding:8px 16px;border:1px solid var(--b);border-radius:var(--rs);font-size:13px;font-weight:500;background:var(--w);color:var(--t1);transition:all .15s;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.btn:hover{background:#F1F5F9;border-color:#CBD5E1}
+.btn.primary{background:var(--c1);color:#fff;border-color:var(--c1)}
+.btn.primary:hover{background:var(--c2)}
+.btn.primary:disabled{opacity:.4;cursor:not-allowed}
+.btn.danger{color:var(--cr);border-color:#FECACA;background:#FFF5F5}
+.btn.danger:hover{background:#FEF2F2}
+.btn.small{padding:5px 10px;font-size:12px}
+
+/* ===== 配置行 ===== */
+.config-row{display:flex;gap:10px;align-items:center;padding:12px 16px;background:var(--w);border-radius:var(--r);border:1px solid var(--b);margin-bottom:16px;flex-wrap:wrap}
+.config-row label{font-size:12px;font-weight:600;color:var(--t2);white-space:nowrap}
+.config-row select{padding:7px 10px;border:1px solid var(--b);border-radius:var(--rs);font-size:13px;background:var(--w);color:var(--t1);min-width:100px;font-family:inherit}
+.config-row select:focus{outline:none;border-color:var(--c1);box-shadow:0 0 0 3px rgba(37,99,235,.08)}
+.config-row .dot{width:4px;height:4px;border-radius:50%;background:var(--b);margin:0 2px}
+.config-row .api-ok{font-size:12px;color:var(--cg);margin-left:auto}
+.config-row .api-no{font-size:12px;color:var(--t3);margin-left:auto}
+
+/* ===== 主体两栏 ===== */
+.main{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:780px){.main{grid-template-columns:1fr}}
+
+/* ===== 卡片 ===== */
+.card{background:var(--w);border-radius:var(--r);border:1px solid var(--b);overflow:hidden}
+.card-head{padding:14px 20px;border-bottom:1px solid var(--b);font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card-body{padding:20px}
+
+/* ===== 输入区 ===== */
+#homeworkInput{width:100%;height:260px;padding:14px 16px;border:none;font-size:14px;line-height:1.9;font-family:inherit;resize:vertical;background:var(--w);color:var(--t1)}
+#homeworkInput:focus{outline:none}
+#homeworkInput::placeholder{color:#CBD5E1}
+#homeworkInput.has-math{height:160px}
+#questionInput{width:100%;height:80px;padding:10px 16px;border:none;border-top:1px dashed var(--b);font-size:13px;font-family:inherit;resize:vertical;background:#FAFAFA;display:none}
+#questionInput:focus{outline:none}
+.input-footer{display:flex;align-items:center;justify-content:space-between;padding:10px 20px;border-top:1px solid var(--b);background:#FAFAFA;gap:8px;flex-wrap:wrap}
+.input-footer .meta{font-size:12px;color:var(--t3)}
+.input-footer .actions{display:flex;gap:6px}
+
+/* ===== 结果区 ===== */
+.result-empty{text-align:center;padding:48px 20px;color:var(--t3)}
+.result-empty .icon{font-size:40px;margin-bottom:12px}
+.result-empty h3{font-size:15px;color:var(--t2);margin-bottom:4px}
+.result-empty p{font-size:13px}
+
+/* ===== 评分卡片 ===== */
+.score-card{display:flex;align-items:center;gap:14px;padding:16px 20px;background:linear-gradient(135deg,var(--c1),#4F46E5);border-radius:var(--r);color:#fff;margin-bottom:14px}
+.score-ring{width:60px;height:60px;border-radius:50%;flex-shrink:0;border:4px solid rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800}
+.score-info h3{font-size:13px;font-weight:400;opacity:.85}
+.score-info p{font-size:12px;opacity:.65;margin-top:2px}
+
+/* ===== 表格 ===== */
+.tbl{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
+.tbl th{background:#F8FAFC;padding:9px 12px;text-align:center;font-size:11px;font-weight:600;color:var(--t2);border-bottom:2px solid var(--b);letter-spacing:.3px}
+.tbl th:first-child{text-align:left;border-radius:var(--rs) 0 0 0}
+.tbl th:last-child{border-radius:0 var(--rs) 0 0}
+.tbl td{padding:10px 12px;text-align:center;border-bottom:1px solid var(--b);font-size:13px}
+.tbl td:first-child{text-align:left;font-weight:600}
+.tbl tr:last-child td{border-bottom:none;font-weight:700;background:#FAFAFA}
+.tbl tr:hover td{background:#F8FAFC}
+
+.bar-wrap{display:flex;align-items:center;gap:8px;justify-content:center}
+.bar{flex:1;max-width:80px;height:6px;background:#E2E8F0;border-radius:10px;overflow:hidden}
+.bar-fill{height:100%;border-radius:10px}
+.bar-fill.a{background:#059669}.bar-fill.b{background:#2563EB}.bar-fill.c{background:#D97706}.bar-fill.d{background:#DC2626}
+
+.badge{font-size:11px;padding:2px 8px;border-radius:10px;font-weight:600}
+.badge.ok{background:#D1FAE5;color:#065F46}
+.badge.ng{background:#FEE2E2;color:#991B1B}
+.badge.na{background:#F1F5F9;color:var(--t2)}
+
+/* ===== 评语区 ===== */
+.section{margin-top:14px}
+.section h3{font-size:14px;font-weight:700;margin-bottom:8px;padding-bottom:6px;border-bottom:1.5px solid var(--b);display:flex;align-items:center;gap:6px}
+.dim-block{padding:12px 16px;border:1px solid var(--b);border-radius:var(--rs);margin-bottom:8px}
+.dim-block h4{font-size:13px;font-weight:700;margin-bottom:4px;color:var(--c1)}
+.dim-block ul{padding-left:18px;font-size:13px;color:var(--t1)}
+.dim-block ul li{margin-bottom:3px;line-height:1.7}
+
+.highlight{background:#F0FDF4;border-left:3px solid var(--cg);padding:12px 16px;border-radius:0 var(--rs) var(--rs) 0;margin-top:8px}
+.highlight h4{color:#065F46;margin-bottom:4px;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.weakness{background:#FFF5F5;border-left:3px solid var(--cr);padding:12px 16px;border-radius:0 var(--rs) var(--rs) 0;margin-top:8px}
+.weakness h4{color:#991B1B;margin-bottom:4px;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.advice{background:#EFF6FF;border-left:3px solid var(--c1);padding:12px 16px;border-radius:0 var(--rs) var(--rs) 0;margin-top:8px}
+.advice h4{color:#1E40AF;margin-bottom:4px;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+
+/* ===== 建议列表 ===== */
+.tip-list{list-style:none;display:flex;flex-direction:column;gap:10px}
+.tip-list li{padding:14px 16px;background:#F8FAFC;border-radius:var(--rs);border:1px solid var(--b)}
+.tip-list .q{font-size:13px;font-weight:600;color:var(--cr);margin-bottom:4px}
+.tip-list .a{font-size:13px;color:var(--t1);margin-bottom:6px;padding-left:4px}
+.tip-list .ex{font-size:12px;padding:10px 14px;background:var(--w);border-radius:4px;border:1px dashed var(--b);line-height:1.7;color:var(--t2)}
+
+/* ===== 错误表格 ===== */
+.err-tbl{width:100%;border-collapse:collapse;font-size:12px;margin:8px 0}
+.err-tbl th{background:#FFF5F5;padding:6px 10px;text-align:left;font-size:11px;font-weight:600;color:#991B1B}
+.err-tbl td{padding:8px 10px;border-bottom:1px solid var(--b);vertical-align:top}
+.err-tbl td.c1{color:var(--cr);font-weight:600;white-space:nowrap}
+.err-tbl td.c2{color:var(--cg);font-weight:600}
+
+/* ===== 元信息 ===== */
+.meta-line{font-size:11px;color:var(--t3);padding:6px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.meta-line .tag{font-size:10px;padding:1px 8px;border-radius:8px;font-weight:600;background:#F1F5F9}
+
+/* ===== 弹窗 ===== */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:99;align-items:center;justify-content:center}
+.overlay.on{display:flex}
+.dialog{background:var(--w);border-radius:var(--r);padding:24px 28px;width:90%;max-width:460px;max-height:80vh;overflow-y:auto}
+.dialog h3{font-size:16px;margin-bottom:14px}
+.dialog label{display:block;font-size:12px;font-weight:600;color:var(--t2);margin:12px 0 4px}
+.dialog input{width:100%;padding:9px 12px;border:1px solid var(--b);border-radius:var(--rs);font-size:13px;font-family:monospace}
+.dialog input:focus{outline:none;border-color:var(--c1)}
+.dialog .tip{font-size:11px;color:var(--t3);margin-top:2px}
+.dialog .btn-row{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+
+/* ===== Toast ===== */
+.toast{position:fixed;top:16px;right:16px;z-index:999;padding:10px 18px;border-radius:var(--rs);font-size:13px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.12);transform:translateX(120%);transition:transform .25s;max-width:360px}
+.toast.show{transform:translateX(0)}
+.toast.ok{background:#D1FAE5;color:#065F46;border:1px solid #6EE7B7}
+.toast.err{background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5}
+.toast.msg{background:#DBEAFE;color:#1E40AF;border:1px solid #93C5FD}
+
+/* ===== Markdown渲染 ===== */
+.md{line-height:1.85;font-size:14px;word-break:break-word}
+.md h2{font-size:17px;margin:18px 0 8px;padding-bottom:6px;border-bottom:1.5px solid var(--b)}
+.md h3{font-size:15px;margin:14px 0 6px;color:var(--c1)}
+.md h4{font-size:13px;margin:10px 0 4px}
+.md hr{border:none;border-top:1px solid var(--b);margin:14px 0}
+.md blockquote{border-left:3px solid var(--c1);padding:6px 14px;margin:8px 0;background:#F8FAFC;border-radius:0 var(--rs) var(--rs) 0;font-size:13px}
+.md strong{color:var(--t1)}
+.md ul,.md ol{padding-left:20px;margin:6px 0}
+.md li{margin-bottom:3px}
+.md code{background:#F1F5F9;padding:1px 5px;border-radius:3px;font-size:12px}
+.md p{margin:6px 0}
+
+@media print{
+  .header .toolbar,.config-row,.input-footer,.btn{display:none!important}
+  .main{grid-template-columns:1fr}
+  .card{border:none;box-shadow:none}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ===== 头部 ===== -->
+  <div class="header">
+    <h1><span>📚</span>教师作业批改助手</h1>
+    <div class="toolbar">
+      <button class="btn small" onclick="openSettings()">🔑 API设置</button>
+      <button class="btn small" onclick="loadDemo()">💡 加载演示</button>
+      <button class="btn small" onclick="toggleHistory()">📋 历史</button>
+    </div>
+  </div>
+
+  <!-- ===== 配置行 ===== -->
+  <div class="config-row">
+    <label>学科</label>
+    <select id="subjectSelect" onchange="onSubjectChange()">
+      <option value="chinese">语文</option>
+      <option value="math">数学</option>
+      <option value="english">英语</option>
+    </select>
+    <span class="dot"></span>
+    <label>模型</label>
+    <select id="modelSelect" onchange="onModelChange()">
+      <optgroup label="Google（免费）">
+        <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+        <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+      </optgroup>
+      <optgroup label="DeepSeek（低价）">
+        <option value="deepseek-chat">DeepSeek-V3</option>
+        <option value="deepseek-reasoner">DeepSeek-R1</option>
+      </optgroup>
+      <optgroup label="硅基流动（免费额度）">
+        <option value="Qwen/Qwen3-235B-A22B">Qwen3-235B</option>
+        <option value="deepseek-ai/DeepSeek-V3">DeepSeek-V3（硅基）</option>
+      </optgroup>
+      <optgroup label="自定义">
+        <option value="custom">自定义模型…</option>
+      </optgroup>
+    </select>
+    <span class="api-ok" id="apiOk" style="display:none">● 已配置</span>
+    <span class="api-no" id="apiNo">○ 请先设置 API Key</span>
+  </div>
+
+  <!-- ===== 主体 ===== -->
+  <div class="main">
+    <!-- 左：输入 -->
+    <div class="card">
+      <div class="card-head">
+        <span id="subjectLabel">✍️ 语文作业</span>
+        <span style="font-size:12px;color:var(--t3)" id="charCount">0 字</span>
+      </div>
+      <textarea id="homeworkInput" placeholder="在此粘贴作业内容……&#10;&#10;语文：我的《背影》读后感……&#10;数学：解方程……（需在下方填写题目）&#10;英语：My favorite sport is……"></textarea>
+      <textarea id="questionInput" placeholder="📐 此处填写数学题目"></textarea>
+      <div class="input-footer">
+        <div class="meta">
+          <input type="file" id="fileInput" accept=".txt,.md,.json,.csv" style="display:none" onchange="handleFile(event)">
+          <button class="btn small" onclick="document.getElementById('fileInput').click()">📎 上传文件</button>
+          <span id="fileName" style="margin-left:6px"></span>
+        </div>
+        <div class="actions">
+          <button class="btn small" onclick="clearAll()">清空</button>
+          <button class="btn primary" id="gradeBtn" onclick="startGrading()">开始批改</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右：结果 -->
+    <div class="card">
+      <div class="card-head">
+        <span>📊 批改结果</span>
+        <div style="display:flex;gap:4px">
+          <button class="btn small" id="copyBtn" style="display:none" onclick="copyResult()">复制</button>
+          <button class="btn small" id="exportBtn" style="display:none" onclick="exportResult()">导出</button>
+        </div>
+      </div>
+      <div class="card-body" id="resultBody">
+        <div class="result-empty">
+          <div class="icon">📝</div>
+          <h3>等待批改</h3>
+          <p>输入作业后点击「开始批改」或按 Ctrl+Enter</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 历史面板 -->
+  <div class="card" id="historyPanel" style="margin-top:16px;display:none">
+    <div class="card-head">
+      <span>📋 批改历史</span>
+      <button class="btn small danger" onclick="clearHistory()">清空</button>
+    </div>
+    <div class="card-body" id="historyList"><div class="result-empty"><p>暂无记录</p></div></div>
+  </div>
+</div>
+
+<!-- ===== 设置弹窗 ===== -->
+<div class="overlay" id="settingsOverlay" onclick="if(event.target===this)closeSettings()">
+  <div class="dialog">
+    <h3>🔑 API 设置</h3>
+    <p style="font-size:12px;color:var(--t2)">密钥仅保存在浏览器中，不会上传到任何服务器</p>
+
+    <label>Google Gemini API Key</label>
+    <input type="password" id="geminiKey" placeholder="AIza…">
+    <div class="tip"><a href="https://aistudio.google.com/apikey" target="_blank">免费获取 →</a> 15次/分钟</div>
+
+    <label>DeepSeek API Key</label>
+    <input type="password" id="deepseekKey" placeholder="sk-…">
+    <div class="tip"><a href="https://platform.deepseek.com/api_keys" target="_blank">获取 Key →</a></div>
+
+    <label>硅基流动 API Key</label>
+    <input type="password" id="siliconKey" placeholder="sk-…">
+    <div class="tip"><a href="https://cloud.siliconflow.cn/account/ak" target="_blank">免费获取 →</a> 新用户2000万Token</div>
+
+    <label>自定义 Endpoint（OpenAI兼容）</label>
+    <input type="text" id="customEndpoint" placeholder="https://api.openai.com/v1/chat/completions">
+    <label style="margin-top:8px">自定义 Key</label>
+    <input type="password" id="customKey" placeholder="sk-…">
+    <label style="margin-top:8px">自定义模型名</label>
+    <input type="text" id="customModel" placeholder="gpt-4o">
+
+    <div class="btn-row">
+      <button class="btn" onclick="closeSettings()">取消</button>
+      <button class="btn primary" onclick="saveSettings()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Toast ===== -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== State ====================
+let abortCtrl = null, lastResult = '';
+
+// ==================== Init ====================
+document.addEventListener('DOMContentLoaded',()=>{
+  loadSettings();
+  onSubjectChange();
+  onModelChange();
+  document.getElementById('homeworkInput').addEventListener('input',updateCharCount);
+  document.getElementById('questionInput').addEventListener('input',updateCharCount);
+});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();startGrading();}});
+
+// ==================== Subject ====================
+function onSubjectChange(){
+  const s=document.getElementById('subjectSelect').value;
+  const cfg={chinese:{label:'✍️ 语文作业',ph:'在此粘贴语文作业内容……\n\n示例：我的《背影》读后感：读了朱自清的背影，我感受到父爱的伟大……',math:false},
+             math:{label:'📐 数学作业',ph:'在此粘贴数学解答过程……\n\n示例：\n第一步：去括号 2x+2+3x-6=12\n第二步：合并同类项 5x-4=12\n第三步：移项 5x=8\n第四步：x=1.6',math:true},
+             english:{label:'🇬🇧 英语作业',ph:'在此粘贴英语作业内容……\n\n示例：My Hobby\nI like play basketball. I very much like it...',math:false}};
+  const c=cfg[s];
+  document.getElementById('subjectLabel').textContent=c.label;
+  const ta=document.getElementById('homeworkInput');
+  ta.placeholder=c.ph;
+  ta.className=c.math?'has-math':'';
+  const qi=document.getElementById('questionInput');
+  qi.style.display=c.math?'block':'none';
+  if(!c.math)qi.value='';
+  updateCharCount();
+}
+
+// ==================== Char count ====================
+function updateCharCount(){
+  const n=document.getElementById('homeworkInput').value.length+document.getElementById('questionInput').value.length;
+  document.getElementById('charCount').textContent=n.toLocaleString()+' 字';
+}
+
+// ==================== File ====================
+function handleFile(e){
+  const f=e.target.files[0];if(!f)return;
+  document.getElementById('fileName').textContent=f.name;
+  const r=new FileReader();
+  r.onload=ev=>{document.getElementById('homeworkInput').value=ev.target.result;updateCharCount();};
+  r.readAsText(f,'UTF-8');
+}
+
+// ==================== Toast ====================
+function toast(msg,type='msg'){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.className='toast '+type+' show';
+  clearTimeout(t._tid);t._tid=setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// ==================== Settings ====================
+function getS(){try{return JSON.parse(localStorage.getItem('gs')||'{}');}catch{return{};}}
+function saveSettings(){
+  const s={geminiKey:document.getElementById('geminiKey').value.trim(),
+           deepseekKey:document.getElementById('deepseekKey').value.trim(),
+           siliconKey:document.getElementById('siliconKey').value.trim(),
+           customEndpoint:document.getElementById('customEndpoint').value.trim(),
+           customKey:document.getElementById('customKey').value.trim(),
+           customModel:document.getElementById('customModel').value.trim()};
+  localStorage.setItem('gs',JSON.stringify(s));
+  closeSettings();onModelChange();toast('设置已保存','ok');
+}
+function loadSettings(){
+  const s=getS();
+  document.getElementById('geminiKey').value=s.geminiKey||'';
+  document.getElementById('deepseekKey').value=s.deepseekKey||'';
+  document.getElementById('siliconKey').value=s.siliconKey||'';
+  document.getElementById('customEndpoint').value=s.customEndpoint||'';
+  document.getElementById('customKey').value=s.customKey||'';
+  document.getElementById('customModel').value=s.customModel||'';
+}
+function openSettings(){document.getElementById('settingsOverlay').classList.add('on')}
+function closeSettings(){document.getElementById('settingsOverlay').classList.remove('on')}
+
+function onModelChange(){
+  const m=document.getElementById('modelSelect').value,s=getS();
+  let ok=false;
+  if(m.startsWith('gemini')&&s.geminiKey)ok=true;
+  else if(m.startsWith('deepseek')&&!m.includes('/')&&s.deepseekKey)ok=true;
+  else if((m.startsWith('Qwen')||(m.startsWith('deepseek')&&m.includes('/')))&&s.siliconKey)ok=true;
+  else if(m==='custom'&&s.customKey&&s.customEndpoint)ok=true;
+  document.getElementById('apiOk').style.display=ok?'':'none';
+  document.getElementById('apiNo').style.display=ok?'none':'';
+}
+
+// ==================== API ====================
+function getApiCfg(){
+  const m=document.getElementById('modelSelect').value,s=getS();
+  if(m.startsWith('gemini')){
+    if(!s.geminiKey)throw new Error('请先设置 Gemini API Key（免费：aistudio.google.com/apikey）');
+    return{type:'gemini',url:`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${s.geminiKey}`,model:m};
+  }
+  if(m==='deepseek-chat'||m==='deepseek-reasoner'){
+    if(!s.deepseekKey)throw new Error('请先设置 DeepSeek API Key');
+    return{type:'oai',url:'https://api.deepseek.com/v1/chat/completions',key:s.deepseekKey,model:m};
+  }
+  if(m.startsWith('Qwen')||m.startsWith('deepseek-ai')){
+    if(!s.siliconKey)throw new Error('请先设置硅基流动 API Key（免费：cloud.siliconflow.cn）');
+    return{type:'oai',url:'https://api.siliconflow.cn/v1/chat/completions',key:s.siliconKey,model:m};
+  }
+  if(m==='custom'){
+    if(!s.customKey||!s.customEndpoint)throw new Error('请设置自定义 API 地址和 Key');
+    return{type:'oai',url:s.customEndpoint,key:s.customKey,model:s.customModel||'gpt-4o'};
+  }
+  throw new Error('未知模型');
+}
+
+// ==================== Prompts ====================
+function buildPrompt(s,hw,q){
+  const base={
+    chinese:`# 角色定义
+你是一名资深语文教师和作文批改专家。擅长从内容、语言、结构、情感等维度对语文作业进行全面评价。
+
+# 约束
+- 客观公正，肯定优点也指出不足；建议具体可操作
+- 纯Markdown输出，禁止任何HTML标签，禁止用\`\`\`包裹
+
+# 输出格式（严格三区块）
+
+## 📊 评分总览
+
+| 评分维度 | 得分 | 满分 | 得分率 | 达标说明 |
+|---------|------|------|--------|---------|
+| 内容质量 | X | 30 | X% | 说明 |
+| 语言表达 | X | 25 | X% | 说明 |
+| 结构组织 | X | 20 | X% | 说明 |
+| 情感表达 | X | 15 | X% | 说明 |
+| 书写规范 | X | 10 | X% | 说明 |
+| **总分** | **X** | **100** | **X%** | — |
+
+> **作业类型**：xxx
+> **总体评价**：一句话
+
+---
+
+## 💬 详细评语
+
+### 📝 内容质量（X/30）
+**优点**：……（引用原文）
+**不足**：……（引用原文）
+
+### 🗣️ 语言表达（X/25）
+**优点**：……
+**不足**：……
+
+### 🏗️ 结构组织（X/20）
+**优点**：……
+**不足**：……
+
+### ❤️ 情感表达（X/15）
+**优点**：……
+**不足**：……
+
+### ✍️ 书写规范（X/10）
+**优点**：……
+**不足**：……
+
+---
+
+## 🛠 修改建议
+
+### 建议一
+**问题**：……（引用原文）
+**建议**：……
+**示例**：
+> 原句：……
+> 修改后：……
+
+### 建议二
+**问题**：……
+**建议**：……
+**示例**：
+> 原句：……
+> 修改后：……
+
+---
+
+> 🏷️ 语文批改 | 满分100 | 得分 **X** | 等级：XX
+
+# 学生作业
+${hw}`,
+
+    math:`# 角色定义
+你是一名资深数学教师。擅长验证答案正确性、分析解题步骤、评估逻辑推理。
+
+# 约束
+- 详细计算验证；错误分析找根本原因；纯Markdown输出，禁止HTML和\`\`\`
+
+# 输出格式（严格三区块）
+
+## 📊 评分总览
+
+| 评分维度 | 得分 | 满分 | 得分率 | 达标说明 |
+|---------|------|------|--------|---------|
+| 答案正确性 | X | 50 | X% | 说明 |
+| 解题过程 | X | 30 | X% | 说明 |
+| 表达规范 | X | 10 | X% | 说明 |
+| 逻辑清晰 | X | 10 | X% | 说明 |
+| **总分** | **X** | **100** | **X%** | — |
+
+> **题目分析**：……
+> **答案判断**：✅ 正确 / ❌ 错误
+
+---
+
+## 💬 详细评语
+
+### ✅ 解题过程分析
+**优点**：……
+**问题**：……
+
+### ❌ 错误分析
+（如无错误写"解答完整正确"）
+**错误1**
+- 错误内容：……
+- 错误原因：……
+- 知识点：……
+
+### 📐 正确解法
+1. ……
+2. ……
+**关键点**：……
+
+---
+
+## 🛠 修改建议
+
+### 建议一
+**问题**：……
+**建议**：……
+**示例**：
+> ❌ ……
+> ✅ ……
+
+---
+
+> 🏷️ 数学批改 | 满分100 | 得分 **X** | 等级：XX
+
+# 题目
+${q||'（未提供）'}
+
+# 学生解答
+${hw}`,
+
+    english:`# 角色定义
+你是一名资深英语教师和语言专家。擅长语法、词汇、表达、语感等维度专业批改。
+
+# 约束
+- 语法错误标注具体位置和类型；建议提供修正示例；纯Markdown，禁止HTML和\`\`\`
+
+# 输出格式（严格三区块）
+
+## 📊 评分总览
+
+| 评分维度 | 得分 | 满分 | 得分率 | 达标说明 |
+|---------|------|------|--------|---------|
+| 语法准确性 | X | 35 | X% | 说明 |
+| 词汇运用 | X | 25 | X% | 说明 |
+| 表达流畅 | X | 20 | X% | 说明 |
+| 内容完整 | X | 15 | X% | 说明 |
+| 书写规范 | X | 5 | X% | 说明 |
+| **总分** | **X** | **100** | **X%** | — |
+
+> **作业类型**：英语作文
+> **总体评价**：……
+
+---
+
+## 💬 详细评语
+
+### 🔍 语法检查
+
+| 原文 | 修正 | 错误类型 | 说明 |
+|-----|------|---------|------|
+| … | … | … | … |
+
+### 📝 词汇评估
+**优点**：……
+**改进**：
+
+| 原文 | 建议替换 | 说明 |
+|-----|---------|------|
+| … | … | … |
+
+### ✨ 表达优化
+
+| 原文 | 优化后 | 说明 |
+|-----|-------|------|
+| … | … | … |
+
+---
+
+## 🛠 修改建议
+
+### 建议一
+**问题**：……
+**建议**：……
+**示例**：
+> ❌ ……
+> ✅ ……
+
+---
+
+> 🏷️ 英语批改 | 满分100 | 得分 **X** | 等级：XX
+
+# 学生作文
+${hw}`
+  };
+  return (base[s]||base.chinese).trim();
+}
+
+// ==================== Call API ====================
+async function callAPI(prompt){
+  const cfg=getApiCfg();abortCtrl=new AbortController();
+  if(cfg.type==='gemini'){
+    const res=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:.3,maxOutputTokens:4096}}),
+      signal:abortCtrl.signal});
+    if(!res.ok){const e=await res.json().catch(()=>({}));throw new Error(e.error?.message||`Gemini ${res.status}`);}
+    const d=await res.json();return d.candidates?.[0]?.content?.parts?.[0]?.text||'';
+  }else{
+    const res=await fetch(cfg.url,{method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.key},
+      body:JSON.stringify({model:cfg.model,messages:[{role:'system',content:'你是专业教师。只输出批改Markdown，不添加任何额外内容。'},{role:'user',content:prompt}],temperature:.3,max_tokens:4096}),
+      signal:abortCtrl.signal});
+    if(!res.ok){const e=await res.json().catch(()=>({}));throw new Error(e.error?.message||`API ${res.status}`);}
+    const d=await res.json();return d.choices?.[0]?.message?.content||'';
+  }
+}
+
+// ==================== Grading ====================
+async function startGrading(){
+  const hw=document.getElementById('homeworkInput').value.trim();
+  if(!hw){toast('请输入作业内容','err');return;}
+  const s=document.getElementById('subjectSelect').value;
+  const q=document.getElementById('questionInput').value.trim();
+  if(s==='math'&&!q){toast('数学批改请在下方填写题目','err');return;}
+  try{getApiCfg();}catch(e){toast(e.message,'err');openSettings();return;}
+
+  document.getElementById('gradeBtn').disabled=true;
+  document.getElementById('gradeBtn').textContent='批改中…';
+
+  try{
+    const prompt=buildPrompt(s,hw,q);
+    const result=await callAPI(prompt);
+    lastResult=result;
+    renderResult(result,s);
+    saveHistory(s,hw.substring(0,80),result);
+    toast('批改完成','ok');
+    document.getElementById('copyBtn').style.display='';
+    document.getElementById('exportBtn').style.display='';
+  }catch(e){
+    if(e.name!=='AbortError'){toast('批改失败：'+e.message,'err');console.error(e);}
+  }finally{
+    document.getElementById('gradeBtn').disabled=false;
+    document.getElementById('gradeBtn').textContent='开始批改';
+    abortCtrl=null;
+  }
+}
+
+// ==================== Render ====================
+function renderResult(md,subject){
+  const el=document.getElementById('resultBody');
+  const meta=`<div class="meta-line">
+    <span class="tag">${subject}</span>
+    <span>${document.getElementById('modelSelect').value}</span>
+    <span>${new Date().toLocaleString('zh-CN')}</span>
+  </div>`;
+  el.innerHTML=meta+'<div class="md">'+md2html(md)+'</div>';
+  el.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// ==================== Markdown→HTML ====================
+function md2html(s){
+  if(!s)return'<p>无内容</p>';
+  s=s.replace(/```[\s\S]*?```/g,'').replace(/```/g,'');
+
+  // 表格
+  s=s.replace(/\n(\|.+\|)\n\|[-| :]+\|\n((?:\|.+\|\n?)+)/gm,(_,hdr,rows)=>{
+    const th='<tr>'+hdr.split('|').filter(c=>c.trim()).map(c=>'<th>'+c.trim()+'</th>').join('')+'</tr>';
+    const tr=rows.trim().split('\n').map(r=>'<tr>'+r.split('|').filter(c=>c.trim()).map(c=>'<td>'+c.trim()+'</td>').join('')+'</tr>').join('');
+    return'\n<table class="tbl"><thead>'+th+'</thead><tbody>'+tr+'</tbody></table>\n';
+  });
+
+  // 标题
+  s=s.replace(/^#### (.+)$/gm,'<h4>$1</h4>');
+  s=s.replace(/^### (.+)$/gm,'<h3>$1</h3>');
+  s=s.replace(/^## (.+)$/gm,'<h2>$1</h2>');
+  s=s.replace(/^# (.+)$/gm,'<h1>$1</h1>');
+
+  // 分割线
+  s=s.replace(/^---$/gm,'<hr>');
+
+  // 引用
+  s=s.replace(/^> (.+)$/gm,'<blockquote>$1</blockquote>');
+  s=s.replace(/<\/blockquote>\n<blockquote>/g,'<br>');
+
+  // 加粗斜体
+  s=s.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+  s=s.replace(/\*(.+?)\*/g,'<em>$1</em>');
+
+  // 行内代码
+  s=s.replace(/`([^`]+)`/g,'<code>$1</code>');
+
+  // 无序列表
+  const lines=s.split('\n');
+  const out=[];let i=0,buf=[];
+  while(i<lines.length){
+    let ln=lines[i];
+    if(/^<[a-z]/.test(ln.trim())||ln.trim()===''){out.push(ln);i++;continue;}
+
+    // 收集列表项
+    if(/^\s*[-*] /.test(ln)){
+      buf=[];while(i<lines.length&&/^\s*[-*] /.test(lines[i])){buf.push('<li>'+lines[i].replace(/^\s*[-*] /,'')+'</li>');i++;}
+      out.push('<ul>'+buf.join('')+'</ul>');continue;
+    }
+    if(/^\s*\d+\. /.test(ln)){
+      buf=[];while(i<lines.length&&/^\s*\d+\. /.test(lines[i])){buf.push('<li>'+lines[i].replace(/^\s*\d+\. /,'')+'</li>');i++;}
+      out.push('<ol>'+buf.join('')+'</ol>');continue;
+    }
+
+    out.push('<p>'+ln+'</p>');i++;
+  }
+  s=out.join('\n');
+  s=s.replace(/<p>\s*<\/p>/g,'').replace(/\n{3,}/g,'\n\n');
+  return s;
+}
+
+// ==================== Demo ====================
+function loadDemo(){
+  const s=document.getElementById('subjectSelect').value;
+  const d={chinese:`读了朱自清的《背影》，我很感动。文章里的父亲非常爱他的儿子，虽然他不怎么说话，但是他用行动表达了他的爱。父亲爬过月台去买橘子的场景让我印象最深，朱自清用了很多细节描写，写出了父亲的笨拙和努力。我觉得所有的父亲都是这样的，他们不会说很多好听的话，但是他们会默默地为孩子做很多事情。
+
+我以前不理解我的爸爸，他每天早出晚归，很少陪我。有一次我生病了，爸爸连夜从外地赶回来，在医院陪了我一整个晚上。当时我不觉得有什么，现在读了《背影》这篇文章我明白了，这就是父爱，不需要说出来，但是你能感受到。`,
+    math:`第一步：去括号\n2x + 2 + 3x - 6 = 12\n\n第二步：合并同类项\n5x - 4 = 12\n\n第三步：移项\n5x = 8\n\n第四步：系数化1\nx = 1.6`,
+    english:`My Family\n\nI have a happy family. There are four people in my family. They are my father, my mother, my sister and I. My father is a worker. He work in a factory. My mother is a teacher. She teach math. My sister is very cute. I very love my family.\n\nLast weekend we go to the park together. It is very fun.`};
+  document.getElementById('homeworkInput').value=d[s]||d.chinese;
+  if(s==='math')document.getElementById('questionInput').value='解方程 2(x+1)+3(x-2)=12';
+  updateCharCount();
+  toast('演示数据已加载，点击「开始批改」查看效果','msg');
+}
+
+// ==================== Clear ====================
+function clearAll(){
+  document.getElementById('homeworkInput').value='';
+  document.getElementById('questionInput').value='';
+  document.getElementById('fileName').textContent='';
+  document.getElementById('fileInput').value='';
+  document.getElementById('resultBody').innerHTML='<div class="result-empty"><div class="icon">📝</div><h3>等待批改</h3><p>输入作业后点击「开始批改」或按 Ctrl+Enter</p></div>';
+  document.getElementById('copyBtn').style.display='none';
+  document.getElementById('exportBtn').style.display='none';
+  lastResult='';
+  updateCharCount();
+}
+
+// ==================== Copy & Export ====================
+function copyResult(){
+  if(!lastResult){toast('暂无结果','err');return;}
+  navigator.clipboard.writeText(lastResult).then(()=>toast('已复制','ok')).catch(()=>toast('复制失败','err'));
+}
+function exportResult(){
+  if(!lastResult){toast('暂无结果','err');return;}
+  const b=new Blob([lastResult],{type:'text/markdown;charset=UTF-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);
+  a.download='批改结果_'+new Date().toISOString().substring(0,10)+'.md';a.click();
+  URL.revokeObjectURL(a.href);toast('已导出','ok');
+}
+
+// ==================== History ====================
+function gh(){try{return JSON.parse(localStorage.getItem('gh')||'[]');}catch{return[];}}
+function saveHistory(s,preview,result){
+  const h=gh();
+  h.unshift({id:Date.now(),subject:s,label:{chinese:'语文',math:'数学',english:'英语'}[s]||s,preview,result,time:new Date().toLocaleString('zh-CN')});
+  if(h.length>50)h.length=50;
+  localStorage.setItem('gh',JSON.stringify(h));
+}
+function toggleHistory(){
+  const p=document.getElementById('historyPanel');
+  p.style.display=p.style.display==='none'?'':'none';
+  if(p.style.display!=='none')refreshHistory();
+}
+function refreshHistory(){
+  const h=gh(),el=document.getElementById('historyList');
+  if(!h.length){el.innerHTML='<div class="result-empty"><p>暂无记录</p></div>';return;}
+  el.innerHTML=h.map(x=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border:1px solid var(--b);border-radius:var(--rs);margin-bottom:6px;cursor:pointer;gap:8px" onclick="loadHistory(${x.id})">
+    <span style="font-weight:600;font-size:13px;white-space:nowrap">${x.label}</span>
+    <span style="font-size:12px;color:var(--t3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${esc(x.preview)}</span>
+    <span style="font-size:11px;color:var(--t3);white-space:nowrap">${x.time}</span>
+    <span style="color:var(--cr);font-size:16px;padding:2px 6px;flex-shrink:0" onclick="event.stopPropagation();delHistory(${x.id})">×</span>
+  </div>`).join('');
+}
+function loadHistory(id){
+  const x=gh().find(i=>i.id===id);if(!x)return;
+  document.getElementById('subjectSelect').value=x.subject;onSubjectChange();
+  lastResult=x.result;renderResult(x.result,x.subject);
+  document.getElementById('copyBtn').style.display='';document.getElementById('exportBtn').style.display='';
+  toast('已加载历史记录','msg');
+}
+function delHistory(id){
+  let h=gh();h=h.filter(x=>x.id!==id);
+  localStorage.setItem('gh',JSON.stringify(h));refreshHistory();toast('已删除','msg');
+}
+function clearHistory(){
+  if(!confirm('确认清空所有批改历史？'))return;
+  localStorage.removeItem('gh');refreshHistory();toast('已清空','msg');
+}
+
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+</script>
+
+</body>
+</html>
